@@ -1,0 +1,7 @@
+# Fixes Completed (`FIXES_COMPLETED.md`)
+
+1. **C1 — Supabase PostgreSQL Migrations & RLS:** Created `supabase/migrations/001_initial_schema.sql` (17 relational tables + `smartface_docs` compatibility store, FKs, unique constraints, indexes, UTC timestamps) and `supabase/migrations/002_rls_policies.sql` (RLS enabled on all protected tables, student own-record isolation, HOD read access, no direct client writes).
+2. **C2 — Secure Student OTP Default:** Restored `REQUIRE_STUDENT_OTP: bool = True` in `backend/app/core/config.py` and `backend/.env.example`, verified by `test_security_headers_and_otp_default_enforcement` (`403 OTP_REQUIRED` when direct passwordless login is attempted).
+3. **H1 & H2 — Security Headers & Explicit CORS:** Added `add_security_headers` middleware in `backend/app/main.py` (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cache-Control: no-store` on auth/student routes) and restricted `CORSMiddleware` to explicit HTTP methods and headers.
+4. **H3 — Supabase Environment Hygiene:** Documented `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` in `frontend/.env.example` and `DATABASE_URL` / `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` in `backend/.env.example`.
+5. **Vercel Serverless Compatibility:** Added root `vercel.json`, `api/index.py`, `requirements.txt`, lazy `get_db()` initialization in `backend/app/api/deps.py`, and `/tmp` upload fallback when `VERCEL` is set.
