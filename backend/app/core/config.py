@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     MONGODB_DB_NAME: str = "smartface_bvrit"
     DATABASE_URL: str = ""
     SUPABASE_DB_URL: str = ""
+    SUPABASE_URL: str = ""
+    SUPABASE_SERVICE_ROLE_KEY: str = ""
 
     # Security & Sessions
     JWT_SECRET_KEY: str = "dev-only-insecure-secret-change-in-production"
@@ -50,7 +52,7 @@ class Settings(BaseSettings):
 
     # Student Email Policy
     ALLOWED_STUDENT_EMAIL_DOMAIN: str = "bvrit.ac.in"
-    REQUIRE_STUDENT_OTP: bool = False
+    REQUIRE_STUDENT_OTP: bool = True
 
     # Email Provider Adapter (Phase 4)
     EMAIL_PROVIDER: str = "unconfigured"
