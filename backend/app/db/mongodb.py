@@ -1,16 +1,17 @@
 """MongoDB Atlas connection manager with explicit development in-memory fallback."""
 
-from typing import Optional
+from typing import Any, Optional
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
 from mongomock_motor import AsyncMongoMockClient
 
 from app.core.config import get_settings
+from app.db.postgres_adapter import AsyncPostgresDatabase
 
 
 class DatabaseManager:
-    client: Optional[AsyncIOMotorClient] = None
-    db: Optional[AsyncIOMotorDatabase] = None
-    mode: str = "disconnected"  # "atlas" | "in_memory_dev_fallback" | "disconnected"
+    client: Optional[Any] = None
+    db: Optional[Any] = None
+    mode: str = "disconnected"  # "supabase_postgres" | "atlas" | "in_memory_dev_fallback" | "disconnected"
 
 
 db_manager = DatabaseManager()
@@ -20,7 +21,13 @@ async def connect_to_mongo() -> AsyncIOMotorDatabase:
     """Connect to MongoDB Atlas (or in-memory fallback in dev if MONGODB_URI is unconfigured)."""
     settings = get_settings()
 
-    if settings.is_mongodb_configured:
+    if settings.is_postgres_configured:
+        pg_db = AsyncPostgresDatabase(settings.postgres_dsn)
+        await pg_db.init_schema()
+        db_manager.client = pg_db
+        db_manager.db = pg_db
+        db_manager.mode = "supabase_postgres"
+    elif settings.is_mongodb_configured:
         client = AsyncIOMotorClient(settings.MONGODB_URI, serverSelectionTimeoutMS=5000)
         db = client[settings.MONGODB_DB_NAME]
         await client.admin.command("ping")
@@ -35,7 +42,7 @@ async def connect_to_mongo() -> AsyncIOMotorDatabase:
         db_manager.mode = "in_memory_dev_fallback"
     else:
         raise RuntimeError(
-            "MONGODB_URI is not configured. Refusing to start in non-development mode without MongoDB Atlas."
+            "Neither DATABASE_URL (Supabase) nor MONGODB_URI (Atlas) is configured. Refusing to start in non-development mode."
         )
 
     await ensure_indexes(db_manager.db)

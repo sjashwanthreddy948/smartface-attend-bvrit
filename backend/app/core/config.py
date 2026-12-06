@@ -20,9 +20,11 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
     DISPLAY_TIMEZONE: str = "Asia/Kolkata"
 
-    # MongoDB Atlas
+    # Database (Supabase PostgreSQL via DATABASE_URL OR MongoDB Atlas)
     MONGODB_URI: str = ""
     MONGODB_DB_NAME: str = "smartface_bvrit"
+    DATABASE_URL: str = ""
+    SUPABASE_DB_URL: str = ""
 
     # Security & Sessions
     JWT_SECRET_KEY: str = "dev-only-insecure-secret-change-in-production"
@@ -65,6 +67,18 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> List[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def postgres_dsn(self) -> str:
+        for raw in (self.DATABASE_URL, self.SUPABASE_DB_URL):
+            cleaned = raw.strip()
+            if cleaned.startswith(("postgresql://", "postgres://")) and "REPLACE_WITH" not in cleaned:
+                return cleaned
+        return ""
+
+    @property
+    def is_postgres_configured(self) -> bool:
+        return bool(self.postgres_dsn)
 
     @property
     def is_mongodb_configured(self) -> bool:

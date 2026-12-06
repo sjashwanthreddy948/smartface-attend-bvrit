@@ -28,6 +28,7 @@ async def health_check(db: AsyncIOMotorDatabase = Depends(get_db)) -> dict:
         "environment": settings.APP_ENV,
         "database_mode": db_manager.mode,
         "mongodb_atlas_configured": settings.is_mongodb_configured,
+        "supabase_postgres_configured": settings.is_postgres_configured,
         "email_provider": settings.EMAIL_PROVIDER,
         "server_time_utc": utc_now.isoformat(),
         "server_time_ist": ist_now.isoformat(),
@@ -56,9 +57,10 @@ async def db_diagnostic(db: AsyncIOMotorDatabase = Depends(get_db)) -> dict:
 
     return {
         "database_mode": db_manager.mode,
-        "persistent_storage": db_manager.mode == "atlas",
+        "persistent_storage": db_manager.mode in ("atlas", "supabase_postgres"),
         "mongodb_atlas_configured": settings.is_mongodb_configured,
-        "database_name": settings.MONGODB_DB_NAME,
+        "supabase_postgres_configured": settings.is_postgres_configured,
+        "database_name": "supabase_postgres" if db_manager.mode == "supabase_postgres" else settings.MONGODB_DB_NAME,
         "students_indexes": student_indexes,
         "collections": {
             "students": students_count,
@@ -68,7 +70,7 @@ async def db_diagnostic(db: AsyncIOMotorDatabase = Depends(get_db)) -> dict:
         },
         "warning": (
             None
-            if db_manager.mode == "atlas"
-            else "Running in-memory dev fallback (mongomock-motor). Records are NOT persisted across backend restarts until MONGODB_URI is configured."
+            if db_manager.mode in ("atlas", "supabase_postgres")
+            else "Running in-memory dev fallback (mongomock-motor). Records are NOT persisted across backend restarts until DATABASE_URL or MONGODB_URI is configured."
         ),
     }
