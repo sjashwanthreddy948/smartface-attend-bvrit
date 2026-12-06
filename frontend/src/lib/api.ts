@@ -40,7 +40,7 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
     throw new ApiError(
       res.status,
       errBody.error?.code || `HTTP_${res.status}`,
-      errBody.error?.message || res.statusText || 'Request failed',
+      errBody.error?.message || res.statusText || `Request failed (HTTP ${res.status})`,
       errBody.error?.details
     )
   }

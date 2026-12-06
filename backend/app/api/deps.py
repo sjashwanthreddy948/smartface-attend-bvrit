@@ -1,5 +1,6 @@
 """FastAPI dependencies for authentication, role-based access control, and DB access."""
 
+import asyncio
 from typing import Callable
 from bson import ObjectId
 from fastapi import Depends, Request
@@ -8,12 +9,20 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.core.security import decode_access_token
-from app.db.mongodb import get_database
+from app.db.mongodb import connect_to_mongo, db_manager
+from app.db.seed import seed_initial_data
 from app.models.user import UserRole
+
+_init_lock = asyncio.Lock()
 
 
 async def get_db() -> AsyncIOMotorDatabase:
-    return get_database()
+    if db_manager.db is None:
+        async with _init_lock:
+            if db_manager.db is None:
+                db = await connect_to_mongo()
+                await seed_initial_data(db)
+    return db_manager.db
 
 
 async def get_current_user(
