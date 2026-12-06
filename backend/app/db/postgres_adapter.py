@@ -193,6 +193,20 @@ class AsyncPostgresCollection:
         await self._db._upsert_doc(self.name, doc_id, item)
         return InsertOneResult(inserted_id=item["_id"])
 
+    async def insert_many(self, docs: List[dict]) -> List[Any]:
+        if not docs:
+            return []
+        prepared: List[Tuple[str, dict]] = []
+        inserted_ids: List[Any] = []
+        for d in docs:
+            item = dict(d)
+            if "_id" not in item or item["_id"] is None:
+                item["_id"] = ObjectId()
+            inserted_ids.append(item["_id"])
+            prepared.append((str(item["_id"]), item))
+        await self._db._upsert_many_docs(self.name, prepared)
+        return inserted_ids
+
     async def update_one(self, flt: dict, update: dict) -> UpdateResult:
         existing = await self.find_one(flt)
         if not existing:
@@ -325,12 +339,50 @@ class AsyncPostgresDatabase:
 
         await asyncio.to_thread(self._exec_with_retry, _run)
 
+    async def _upsert_many_docs(self, collection: str, items: List[Tuple[str, dict]]) -> None:
+        if not items:
+            return
+        rows = [(collection, doc_id, json.dumps(_encode_value(doc))) for doc_id, doc in items]
+
+        def _run(conn):
+            cur = conn.cursor()
+            cur.executemany(
+                """
+                INSERT INTO smartface_docs (collection, doc_id, data)
+                VALUES (%s, %s, %s::jsonb)
+                ON CONFLICT (collection, doc_id) DO UPDATE SET data = EXCLUDED.data;
+                """,
+                rows,
+            )
+            cur.close()
+
+        await asyncio.to_thread(self._exec_with_retry, _run)
+
     async def _delete_doc(self, collection: str, doc_id: str) -> None:
         def _run(conn):
             cur = conn.cursor()
             cur.execute(
                 "DELETE FROM smartface_docs WHERE collection = %s AND doc_id = %s;",
                 (collection, doc_id),
+            )
+            cur.close()
+
+        await asyncio.to_thread(self._exec_with_retry, _run)
+
+    async def _upsert_many_docs(self, collection: str, items: List[Tuple[str, dict]]) -> None:
+        if not items:
+            return
+        rows = [(collection, doc_id, json.dumps(_encode_value(doc))) for doc_id, doc in items]
+
+        def _run(conn):
+            cur = conn.cursor()
+            cur.executemany(
+                """
+                INSERT INTO smartface_docs (collection, doc_id, data)
+                VALUES (%s, %s, %s::jsonb)
+                ON CONFLICT (collection, doc_id) DO UPDATE SET data = EXCLUDED.data;
+                """,
+                rows,
             )
             cur.close()
 
@@ -347,3 +399,4 @@ class AsyncPostgresDatabase:
                 except Exception:
                     pass
                 self._conn = None
+

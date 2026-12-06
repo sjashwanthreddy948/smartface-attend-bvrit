@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Lock, Mail, ShieldCheck, CheckCircle2, Eye, EyeOff, KeyRound } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { ApiError, apiFetch } from '../lib/api'
 import type { StudentOtpRequestResponse } from '../types/auth'
 
 export function LoginPage() {
@@ -38,13 +39,26 @@ export function LoginPage() {
     e.preventDefault()
     setError(null)
     setLoading(true)
+    const raw = studentEmail.trim()
+    const normalized = raw.includes('@') ? raw : `${raw}@bvrit.ac.in`
     try {
-      const raw = studentEmail.trim()
-      const normalized = raw.includes('@') ? raw : `${raw}@bvrit.ac.in`
       await loginStudentDirect(normalized)
       navigate('/student')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Student login failed.')
+      if (err instanceof ApiError && err.code === 'OTP_REQUIRED') {
+        try {
+          const otpRes = await apiFetch<StudentOtpRequestResponse>('/auth/student/request-otp', {
+            method: 'POST',
+            body: JSON.stringify({ email: normalized }),
+          })
+          setOtpRequested(otpRes)
+          setError(null)
+        } catch (otpErr) {
+          setError(otpErr instanceof Error ? otpErr.message : 'OTP verification is required.')
+        }
+      } else {
+        setError(err instanceof Error ? err.message : 'Student login failed.')
+      }
     } finally {
       setLoading(false)
     }

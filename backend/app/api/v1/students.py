@@ -360,8 +360,14 @@ async def commit_student_import(
     previous_snapshots: List[dict] = []
     updated_count = 0
 
+    existing_by_roll = {
+        d["roll_number"]: d
+        async for d in db["students"].find({})
+    }
+    docs_to_insert: List[dict] = []
+
     for row in preview["valid_rows"]:
-        existing = await db["students"].find_one({"roll_number": row["roll_number"]})
+        existing = existing_by_roll.get(row["roll_number"])
         if existing:
             if not payload.update_existing:
                 continue
@@ -394,7 +400,7 @@ async def commit_student_import(
             )
             updated_count += 1
         else:
-            res = await db["students"].insert_one(
+            docs_to_insert.append(
                 {
                     "roll_number": row["roll_number"],
                     "full_name": row["full_name"],
@@ -411,7 +417,11 @@ async def commit_student_import(
                     "updated_at": now,
                 }
             )
-            inserted_ids.append(str(res.inserted_id))
+
+    if docs_to_insert:
+        res_many = await db["students"].insert_many(docs_to_insert)
+        ids_list = getattr(res_many, "inserted_ids", res_many)
+        inserted_ids.extend(str(x) for x in ids_list)
 
     batch_doc = {
         "filename": preview["filename"],
