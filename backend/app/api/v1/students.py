@@ -1,6 +1,7 @@
 """Student database, CSV/Excel import with preview & rollback, quality reports, and photo upload APIs."""
 
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 import secrets
 from typing import List, Optional
@@ -36,7 +37,11 @@ from app.services.student_import import (
 
 router = APIRouter(prefix="/students", tags=["students"])
 
-UPLOAD_DIR = Path(__file__).resolve().parents[3] / "uploads" / "student_photos"
+UPLOAD_DIR = (
+    Path("/tmp/smartface_uploads/student_photos")
+    if os.environ.get("VERCEL")
+    else Path(__file__).resolve().parents[3] / "uploads" / "student_photos"
+)
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
 MAX_PHOTO_BYTES = 2 * 1024 * 1024
 

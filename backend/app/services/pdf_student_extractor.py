@@ -1,6 +1,7 @@
 """PDF extraction service for AIML_ID_CARDS_Proof.pdf (PII-minimized, with embedded photo association)."""
 
 from datetime import datetime, timezone
+import os
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional
@@ -11,8 +12,13 @@ import pymupdf as fitz  # PyMuPDF
 from app.models.student import EnrollmentStatus, FaceEnrollmentStatus
 
 ROLL_PATTERN = re.compile(r"\b(2\d{4}[A-Z]\d{2}[0-9A-Z]{2})\b", re.IGNORECASE)
-UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads" / "student_photos"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+def _get_upload_dir() -> Path:
+    if os.environ.get("VERCEL"):
+        p = Path("/tmp/smartface_uploads/student_photos")
+    else:
+        p = Path(__file__).resolve().parents[2] / "uploads" / "student_photos"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
 
 
 def _compute_academic_year_from_roll(roll_number: str) -> str:
@@ -159,7 +165,7 @@ def extract_students_from_pdf_bytes(
                         if ext not in ("jpg", "jpeg", "png"):
                             ext = "jpg"
                         filename = f"pdf_{roll}.{ext}"
-                        (UPLOAD_DIR / filename).write_bytes(img_data["image"])
+                        (_get_upload_dir() / filename).write_bytes(img_data["image"])
                         photo_ref = filename
                     except Exception:
                         photo_ref = None
