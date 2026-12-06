@@ -7,8 +7,6 @@ import re
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
-import pymupdf as fitz  # PyMuPDF
-
 from app.models.student import EnrollmentStatus, FaceEnrollmentStatus
 
 ROLL_PATTERN = re.compile(r"\b(2\d{4}[A-Z]\d{2}[0-9A-Z]{2})\b", re.IGNORECASE)
@@ -58,6 +56,8 @@ def extract_students_from_pdf_bytes(
     photograph_ref, enrollment_status, face_enrollment_status.
     Strips/ignores addresses, DOB, blood groups, and parent mobile numbers.
     """
+    import pymupdf as fitz  # PyMuPDF
+
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     total_pages = len(doc)
 
